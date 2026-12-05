@@ -1,0 +1,11 @@
+Student_ID,Group,Math_Score,Science_Score,Study_Hours
+1,Control,85,78,10
+2,Control,,88,15
+3,Control,78,85,8
+4,Control,92,70,5
+5,Control,88,92,12
+6,Experimental,95,89,18
+7,Experimental,72,75,7
+8,Experimental,81,,9
+9,Experimental,68,72,6
+10,Experimental,85,94,

@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Statistical and Data Analysis Software</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: #2c3e50; }
+        .step-container { border: 1px solid #ddd; padding: 20px; margin-bottom: 20px; border-radius: 8px; background-color: #fafafa; }
+        .step-container h2 { margin-top: 0; font-size: 1.2em; color: #34495e; border-bottom: 2px solid #3498db; padding-bottom: 10px; }
+        .form-group { margin-bottom: 15px; }
+        input[type="file"] { display: block; margin-top: 5px; }
+        button { background-color: #3498db; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-size: 1em; transition: background 0.3s; }
+        button:hover { background-color: #2980b9; }
+        button:disabled { background-color: #95a5a6; cursor: not-allowed; }
+        
+        /* The Key to Fixing Table Overflow Issues CSS */
+        table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            margin-top: 15px; 
+            background: white; 
+            display: block; 
+            overflow-x: auto; 
+            white-space: nowrap; 
+        }
+        
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        .error { color: #e74c3c; font-weight: bold; }
+        .success { color: #27ae60; font-weight: bold; }
+        .hidden { display: none; }
+        .checkbox-group { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+        .checkbox-item { background: #eee; padding: 5px 10px; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Data Analysis Software</h1>
+
+    <!-- Step 1: Upload & Preprocessing -->
+    <div class="step-container" id="step1">
+        <h2>Step 1: Upload CSV & Handle Missing Values</h2>
+        <form id="uploadForm">
+            <div class="form-group">
+                <label>Select CSV File (Max 5MB):</label>
+                <input type="file" id="csvFile" accept=".csv" required>
+            </div>
+
+            <div class="form-group">
+                <label>Missing Value Strategy:</label><br>
+                <input type="radio" name="strategy" value="drop" checked> Drop Row<br>
+                <input type="radio" name="strategy" value="fillmean"> Auto Fill (Mean)<br>
+                <input type="radio" name="strategy" value="fillmedian"> Auto Fill (Median)
+            </div>
+
+            <button type="submit" id="uploadBtn">Upload and Process</button>
+        </form>
+        
+        <div id="uploadMessage" style="margin-top: 15px;"></div>
+
+        <!-- Preview Table -->
+        <div id="previewContainer" class="hidden">
+            <h3>Data Preview (First 3 Rows)</h3>
+            <table id="previewTable">
+                <thead>
+                    <tr id="previewHeader"></tr>
+                </thead>
+                <tbody id="previewBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Step 2: Descriptive Statistics -->
+    <div class="step-container hidden" id="step2">
+        <h2>Step 2: Descriptive Statistics</h2>
+        <p>Select numerical columns to analyze:</p>
+        <div class="checkbox-group" id="numericColumnsContainer"></div>
+        <button id="calculateStatsBtn">Calculate Statistics</button>
+        <div id="statsResult" style="margin-top: 15px;"></div>
+    </div>
+
+    <!-- Step 3: T-Test -->
+    <div class="step-container hidden" id="step3">
+        <h2>Step 3: T-Test</h2>
+        <div class="form-group">
+            <label>First Numerical Column:</label>
+            <select id="ttestCol1"></select>
+        </div>
+        <div class="form-group">
+            <label>Second Numerical Column:</label>
+            <select id="ttestCol2"></select>
+        </div>
+        <div class="form-group">
+            <label>P-Value Threshold:</label>
+            <input type="number" id="pValueThreshold" value="0.05" step="0.01">
+        </div>
+        <button id="calculateTTestBtn">Run T-Test</button>
+        <div id="ttestResult" style="margin-top: 15px;"></div>
+    </div>
+
+    <!-- Step 4: Data Visualization -->
+    <div class="step-container hidden" id="step4">
+        <h2>Step 4: Data Visualization</h2>
+        <p>Select numerical columns to generate histograms:</p>
+        <div class="checkbox-group" id="plotColumnsContainer">
+            <!-- Dynamically generated checkboxes will appear here -->
+        </div>
+        <button id="generatePlotsBtn">Generate Graphs</button>
+        <div id="plotResult" style="margin-top: 15px;"></div>
+    </div>
+
+    <!-- Step 5: PDF Export -->
+    <div class="step-container hidden" id="step5">
+        <h2>Step 5: PDF Export</h2>
+        <p>Export your analysis results into a PDF report.</p>
+        <button id="exportPdfBtn" style="background-color: #e74c3c;">Export to PDF</button>
+        <div id="exportMessage" style="margin-top: 15px;"></div>
+    </div>
+
+</div>
+
+<script>
+    // ==========================================
+    // Step 1: Upload Form Logic
+    // ==========================================
+    document.getElementById('uploadForm').addEventListener('submit', async function(event) {
+        event.preventDefault();
+        
+        const fileInput = document.getElementById('csvFile');
+        const file = fileInput.files[0];
+        const messageDiv = document.getElementById('uploadMessage');
+        const uploadBtn = document.getElementById('uploadBtn');
+
+        if (!file) {
+            messageDiv.innerHTML = '<p class="error">Please select a file.</p>';
+            return;
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
+            messageDiv.innerHTML = '<p class="error">File size exceeds 5MB limit.</p>';
+            return;
+        }
+
+        const strategy = document.querySelector('input[name="strategy"]:checked').value;
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('strategy', strategy);
+
+        // DOM Manipulation: Disable button and show loading state
+        uploadBtn.disabled = true;
+        uploadBtn.innerText = "Processing...";
+        messageDiv.innerHTML = '';
+
+        try {
+            const response = await fetch('/upload', {
+                method: 'POST',
+                body: formData
+            });
+
+            if (!response.ok) {
+                throw new Error(`Server error or route not found (Status: ${response.status})`);
+            }
+            
+            const data = await response.json();
+
+            if (data.error) {
+                messageDiv.innerHTML = `<p class="error">${data.error}</p>`;
+            } else {
+                messageDiv.innerHTML = '<p class="success">File processed successfully!</p>';
+                
+                renderPreview(data.preview);
+                setupStep2(data.numeric_columns);
+                setupStep3(data.numeric_columns);
+                setupStep4(data.numeric_columns); // Initialize Step 4
+
+                // DOM Manipulation: State-based rendering (Unlock Steps 2-5)
+                document.getElementById('step2').classList.remove('hidden');
+                document.getElementById('step3').classList.remove('hidden');
+                document.getElementById('step4').classList.remove('hidden');
+                document.getElementById('step5').classList.remove('hidden');
+            }
+        } catch (error) {
+            messageDiv.innerHTML = `<p class="error">${error.message}</p>`;
+        } finally {
+            uploadBtn.disabled = false;
+            uploadBtn.innerText = "Upload and Process";
+        }
+    });
+
+    function renderPreview(previewData) {
+        if (!previewData || previewData.length === 0) return;
+
+        const headerRow = document.getElementById('previewHeader');
+        const body = document.getElementById('previewBody');
+        headerRow.innerHTML = '';
+        body.innerHTML = '';
+
+        const keys = Object.keys(previewData[0]);
+
+        keys.forEach(key => {
+            headerRow.innerHTML += `<th>${key}</th>`;
+        });
+
+        previewData.forEach(row => {
+            let rowHTML = '<tr>';
+            keys.forEach(key => {
+                rowHTML += `<td>${row[key] !== null ? row[key] : 'N/A'}</td>`;
+            });
+            rowHTML += '</tr>';
+            body.innerHTML += rowHTML;
+        });
+
+        document.getElementById('previewContainer').classList.remove('hidden');
+    }
+
+    // ==========================================
+    // Step 2: Descriptive Statistics Logic
+    // ==========================================
+    function setupStep2(numericColumns) {
+        const container = document.getElementById('numericColumnsContainer');
+        container.innerHTML = '';
+
+        if (!numericColumns || numericColumns.length === 0) {
+            container.innerHTML = '<p>No numerical columns found.</p>';
+            return;
+        }
+
+        numericColumns.forEach(col => {
+            container.innerHTML += `
+                <label class="checkbox-item">
+                    <input type="checkbox" name="stats_col" value="${col}"> ${col}
+                </label>
+            `;
+        });
+    }
+
+    document.getElementById('calculateStatsBtn').addEventListener('click', async () => {
+        const selectedCols = Array.from(document.querySelectorAll('input[name="stats_col"]:checked')).map(cb => cb.value);
+        
+        if (selectedCols.length === 0) {
+            alert("Please select at least one column.");
+            return;
+        }
+
+        const resultDiv = document.getElementById('statsResult');
+        resultDiv.innerHTML = 'Calculating...';
+
+        try {
+            const response = await fetch('/describe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ columns: selectedCols })
+            });
+
+            if (!response.ok) {
+                throw new Error(`Backend API not implemented yet or server error (HTTP Status: ${response.status})`);
+            }
+
+            const data = await response.json();
+            
+            if (!data || Object.keys(data).length === 0) {
+                resultDiv.innerHTML = '<p>No statistics available.</p>';
+                return;
+            }
+
+            // Render clean HTML table
+            const cols = Object.keys(data); 
+            
+            // FIXED: Dynamically get the metrics from the backend response instead of hardcoding
+            const metrics = Object.keys(data[cols[0]]); 
+
+            let tableHTML = `<table style="margin-top: 10px;">
+                                <thead>
+                                    <tr>
+                                        <th style="background-color: #e8f4f8; width: 30%;">Statistic</th>`;
+            
+            cols.forEach(col => {
+                tableHTML += `<th>${col}</th>`;
+            });
+            tableHTML += `</tr></thead><tbody>`;
+
+            metrics.forEach(metric => {
+                if (data[cols[0]][metric] !== undefined) {
+                    tableHTML += `<tr>
+                                    <td style="font-weight: bold; background-color: #f9f9f9;">${metric.toUpperCase()}</td>`;
+                    
+                    cols.forEach(col => {
+                        const val = data[col][metric] !== null ? data[col][metric] : 'N/A';
+                        tableHTML += `<td>${val}</td>`;
+                    });
+                    
+                    tableHTML += `</tr>`;
+                }
+            });
+
+            tableHTML += `</tbody></table>`;
+            resultDiv.innerHTML = tableHTML; 
+            
+        } catch (error) {
+            resultDiv.innerHTML = `<p class="error">${error.message}</p>`;
+        }
+    });
+
+    // ==========================================
+    // Step 3: T-Test Logic
+    // ==========================================
+    function setupStep3(numericColumns) {
+        const col1Select = document.getElementById('ttestCol1');
+        const col2Select = document.getElementById('ttestCol2');
+        
+        col1Select.innerHTML = '';
+        col2Select.innerHTML = '';
+
+        numericColumns.forEach(col => {
+            col1Select.innerHTML += `<option value="${col}">${col}</option>`;
+            col2Select.innerHTML += `<option value="${col}">${col}</option>`;
+        });
+    }
+
+    document.getElementById('calculateTTestBtn').addEventListener('click', async () => {
+        const col1 = document.getElementById('ttestCol1').value;
+        const col2 = document.getElementById('ttestCol2').value;
+        const threshold = document.getElementById('pValueThreshold').value;
+
+        if (col1 === col2) {
+            alert("Please select two different columns.");
+            return;
+        }
+
+        const resultDiv = document.getElementById('ttestResult');
+        resultDiv.innerHTML = 'Calculating...';
+
+        try {
+            const response = await fetch('/ttest', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ col1: col1, col2: col2, threshold: parseFloat(threshold) })
+            });
+
+            if (!response.ok) {
+                throw new Error(`Backend API not implemented yet or server error (HTTP Status: ${response.status})`);
+            }
+
+            const data = await response.json();
+            
+            resultDiv.innerHTML = `
+                <p><strong>T-Statistic:</strong> ${data.t_statistic}</p>
+                <p><strong>P-Value:</strong> ${data.p_value}</p>
+                <p><strong>Result:</strong> ${data.result}</p>
+            `;
+        } catch (error) {
+            resultDiv.innerHTML = `<p class="error">${error.message}</p>`;
+        }
+    });
+
+    // ==========================================
+    // Step 4: Data Visualization Logic
+    // ==========================================
+    function setupStep4(numericColumns) {
+        const container = document.getElementById('plotColumnsContainer');
+        container.innerHTML = '';
+
+        if (!numericColumns || numericColumns.length === 0) {
+            container.innerHTML = '<p>No numerical columns found.</p>';
+            return;
+        }
+
+        numericColumns.forEach(col => {
+            container.innerHTML += `
+                <label class="checkbox-item">
+                    <input type="checkbox" name="plot_col" value="${col}"> ${col}
+                </label>
+            `;
+        });
+    }
+
+    document.getElementById('generatePlotsBtn').addEventListener('click', async () => {
+        const selectedCols = Array.from(document.querySelectorAll('input[name="plot_col"]:checked')).map(cb => cb.value);
+        
+        if (selectedCols.length === 0) {
+            alert("Please select at least one column.");
+            return;
+        }
+
+        const resultDiv = document.getElementById('plotResult');
+        const btn = document.getElementById('generatePlotsBtn');
+        resultDiv.innerHTML = 'Generating graphs...';
+        btn.disabled = true;
+
+        try {
+            const response = await fetch('/plot', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ columns: selectedCols })
+            });
+
+            if (!response.ok) {
+                throw new Error(`Failed to generate graphs (Status: ${response.status})`);
+            }
+
+            const data = await response.json();
+            
+            // Render Base64 images
+            let imagesHTML = '<div style="display: flex; flex-wrap: wrap; gap: 20px;">';
+            data.images.forEach(item => {
+                imagesHTML += `
+                    <div style="background: white; padding: 10px; border: 1px solid #ddd; border-radius: 8px;">
+                        <h4 style="text-align: center; margin-top: 0;">${item.column}</h4>
+                        <img src="${item.image}" alt="Histogram of ${item.column}" style="max-width: 100%; height: auto;">
+                    </div>
+                `;
+            });
+            imagesHTML += '</div>';
+            resultDiv.innerHTML = imagesHTML;
+
+        } catch (error) {
+            resultDiv.innerHTML = `<p class="error">${error.message}</p>`;
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    // ==========================================
+    // Step 5: PDF Export Logic
+    // ==========================================
+    document.getElementById('exportPdfBtn').addEventListener('click', async () => {
+        const messageDiv = document.getElementById('exportMessage');
+        const btn = document.getElementById('exportPdfBtn');
+        
+        messageDiv.innerHTML = 'Generating PDF... Please wait.';
+        btn.disabled = true;
+
+        try {
+            // Automatically collect all current UI state selections
+            const statsCols = Array.from(document.querySelectorAll('input[name="stats_col"]:checked')).map(cb => cb.value);
+            const plotCols = Array.from(document.querySelectorAll('input[name="plot_col"]:checked')).map(cb => cb.value);
+            
+            const ttestCol1 = document.getElementById('ttestCol1').value;
+            const ttestCol2 = document.getElementById('ttestCol2').value;
+            const threshold = parseFloat(document.getElementById('pValueThreshold').value);
+
+            // Package these states into the JSON format expected by the backend
+            const payload = {
+                stats_columns: statsCols,
+                stats_metrics: [], 
+                ttest_config: {
+                    col1: ttestCol1,
+                    col2: ttestCol2,
+                    threshold: threshold
+                },
+                plot_columns: plotCols,
+                include_all_data: true 
+            };
+
+            const response = await fetch('/export', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload) 
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({}));
+                throw new Error(errorData.error || `Failed to export PDF (Status: ${response.status})`);
+            }
+
+            // Handle Blob download
+            const blob = await response.blob();
+            
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = url;
+            a.download = 'analysis_report.pdf'; 
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            
+            messageDiv.innerHTML = '<p class="success">PDF downloaded successfully!</p>';
+
+        } catch (error) {
+            messageDiv.innerHTML = `<p class="error">${error.message}</p>`;
+        } finally {
+            btn.disabled = false;
+        }
+    });
+</script>
+
+</body>
+</html>
