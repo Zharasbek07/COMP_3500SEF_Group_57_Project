@@ -34,10 +34,10 @@ project-root/
 The project does not currently pin dependency versions or declare a supported Python-version range.
 
 ## 4. Set up and run
-First download the app.zip [Click here redirect to dpwnload](https://github.com/Zharasbek07/COMP_3500SEF_Group_57_Project/releases/latest).  
-Unzip the app.zip file.  
+First download the app.zip [Click here redirect to download](https://github.com/Zharasbek07/COMP_3500SEF_Group_57_Project/releases/latest).  
+Unzip the app.zip file you downloaded.  
 At the same directory as app.py, open cmd or terminal.  
-Run these commands from the `webpage` directory, where `app.py` and `requirements.txt` are located.
+Run these commands from the `app` directory, where `app.py` and `requirements.txt` are located.
 
 ### Windows
 
